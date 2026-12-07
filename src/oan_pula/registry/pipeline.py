@@ -61,7 +61,9 @@ def progress(engine: Engine, *, partner_id: str, message_id: str, pula_id: str) 
             SELECT internal_record_id, functional_record_id, link_internal_record_id
             FROM g2p_register_farmers WHERE pula_id = :pula AND record_status = 'ACTIVE' LIMIT 1"""),
             {"pula": pula_id}).mappings().first()
-        functional = str(farmer["functional_record_id"] or "") if farmer else ""
+        if farmer is None:
+            return Progress("approved", submission["register_ingest_process_last_error_code"], submission_id)
+        functional = str(farmer["functional_record_id"] or "")
         if not functional or functional.startswith(TEMPORARY_ID_PREFIX):
             # Approved, and the registry's register worker has not written it yet.
             return Progress("approved", submission["register_ingest_process_last_error_code"], submission_id)
