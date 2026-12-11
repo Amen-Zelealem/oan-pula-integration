@@ -28,8 +28,8 @@ def signed_envelope(message: dict[str, Any], *, message_id: str, sender_id: str,
     claims = {"iss": sender_id, "iat": issued, "exp": issued + MAX_LIFETIME_SECONDS, "message_id": message_id,
               "body_sha256": hashlib.sha256(canonical(message)).hexdigest()}
     signature = jwt.encode(claims, private_key_pem, algorithm="RS256", headers={"kid": kid})
-    return {"header": {"message_id": message_id, "sender_id": sender_id, "signature": signature,
-                       "signature_algorithm": "RS256"},
+    return {"signature": signature,
+            "header": {"message_id": message_id, "sender_id": sender_id, "signature_algorithm": "RS256"},
             "message": message}
 
 

@@ -123,13 +123,14 @@ def files_of(session: Session, submission: Submission) -> list[FileToStore]:
 
 
 def pipeline_message(session: Session, submission: Submission) -> dict[str, Any]:
-    """The payload for the Pula enricher: files embedded, nothing internal left in."""
+    """The DCI message for the Pula enricher: one record, files embedded, nothing internal left in."""
     files = {item.ref: {"__type": "File", "name": item.filename, "type": item.mime,
                         "data": base64.b64encode(item.content).decode()}
              for item in files_of(session, submission)}
     payload = embed(strip_internal(submission.mapped_payload), files)
-    return {"payload": {**payload, "sections": {name: rows for name, rows in payload["sections"].items()
-                                                if rows}}}
+    record = {**payload, "sections": {name: rows for name, rows in payload["sections"].items() if rows}}
+    return {"search_response": [{"data": {
+        "reg_type": "Farmer", "reg_record_type": "Farmer", "reg_records": [record]}}]}
 
 
 def strip_internal(node: Any) -> Any:

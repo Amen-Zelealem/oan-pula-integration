@@ -21,9 +21,9 @@ def verify_like_the_registry(request: dict) -> dict:
     envelope = {"body": request}
     header, message = envelope["body"]["header"], envelope["body"]["message"]
     assert header["sender_id"] == "pula-partner" and header["signature_algorithm"] == "RS256"
-    protected = jwt.get_unverified_header(header["signature"])
+    protected = jwt.get_unverified_header(request["signature"])
     assert protected["alg"] == "RS256" and protected["kid"] == "k1"
-    claims = jwt.decode(header["signature"], PUBLIC, algorithms=["RS256"], issuer="pula-partner",
+    claims = jwt.decode(request["signature"], PUBLIC, algorithms=["RS256"], issuer="pula-partner",
                         options={"require": ["iss", "iat", "exp", "message_id", "body_sha256"]})
     expected = hashlib.sha256(json.dumps(message, sort_keys=True, separators=(",", ":"),
                                          allow_nan=False).encode()).hexdigest()
@@ -33,16 +33,17 @@ def verify_like_the_registry(request: dict) -> dict:
 
 
 def test_signature_passes_the_registry_checks():
-    message = {"payload": {"pula_id": "ET-1", "sections": {"farmer_identity": [{"rid": "ዐ"}]}}}
+    record = {"pula_id": "ET-1", "sections": {"farmer_identity": [{"rid": "ዐ"}]}}
+    message = {"search_response": [{"data": {"reg_records": [record]}}]}
     request = signed_envelope(message, message_id="m1", sender_id="pula-partner", kid="k1",
                               private_key_pem=PRIVATE)
     verify_like_the_registry(json.loads(json.dumps(request)))  # survives the trip as JSON
 
 
 def test_a_changed_message_fails_the_binding():
-    request = signed_envelope({"payload": {"a": 1}}, message_id="m1", sender_id="pula-partner", kid="k1",
+    request = signed_envelope({"a": 1}, message_id="m1", sender_id="pula-partner", kid="k1",
                               private_key_pem=PRIVATE)
-    request["message"]["payload"]["a"] = 2
+    request["message"]["a"] = 2
     with pytest.raises(AssertionError):
         verify_like_the_registry(request)
 
@@ -76,6 +77,6 @@ def test_a_key_kept_on_one_line_in_env_still_signs():
     from oan_pula.config import Settings
     from oan_pula.worker import signing_key
     settings = Settings.model_construct(signing_private_key_pem=SecretStr(PRIVATE.replace("\n", "\\n")))
-    request = signed_envelope({"payload": {}}, message_id="m", sender_id="pula-partner", kid="k1",
+    request = signed_envelope({}, message_id="m", sender_id="pula-partner", kid="k1",
                               private_key_pem=signing_key(settings))
     verify_like_the_registry(request)

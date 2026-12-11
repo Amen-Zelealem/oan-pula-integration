@@ -94,6 +94,14 @@ def decide(registry, submission_id: str, approval: str, remarks: str | None = No
                            {"a": approval, "r": remarks, "s": submission_id})
 
 
+def record_of(request: dict) -> dict:
+    """The one record of a DCI message."""
+    (response,) = request["message"]["search_response"]
+    assert response["data"]["reg_type"] == response["data"]["reg_record_type"] == "Farmer"
+    (record,) = response["data"]["reg_records"]
+    return record
+
+
 def register(context, pula_id: str) -> None:
     """The registry's register worker, stood in for by the direct writer."""
     row = get(pula_id)
@@ -108,7 +116,7 @@ def test_new_farmer_is_signed_sent_and_followed_to_the_register(api, pipeline, r
     verify_like_the_registry(request)
     row = get("ET-0002-1")
     assert request["header"]["message_id"] == row.message_id
-    payload = request["message"]["payload"]
+    payload = record_of(request)
     assert payload["pula_id"] == "ET-0002-1" and payload["sections"]["farmer_identity"]
     assert "__woreda_id" not in json.dumps(payload) and "__media_ref" not in json.dumps(payload)
     assert all(rows for rows in payload["sections"].values())
@@ -143,12 +151,12 @@ def test_member_is_sent_once_the_head_is_registered(api, pipeline, registry, par
     post(api, payload)
     drain(pipeline)
     assert sorted(states().values()) == ["sent", "waiting_for_head"]
-    head = partner.received[0]["message"]["payload"]["pula_id"]
+    head = record_of(partner.received[0])["pula_id"]
     registry_receives(registry, get(head).message_id, approval="APPROVED")
     register(pipeline, head)
     drain(pipeline)
     assert len(partner.received) == 2
-    member = partner.received[1]["message"]["payload"]
+    member = record_of(partner.received[1])
     assert member["head_pula_id"] == head
     assert sorted(states().values()) == ["registered", "sent"]
 

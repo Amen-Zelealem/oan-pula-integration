@@ -250,14 +250,18 @@ last command in 2.6.
 ```
 POST {OAN_PULA_PARTNER_API_URL}/partner/ingest_data?data_model=PULA_TO_FARMER_INTAKE
 {
+  "signature": "<JWT>",
   "header": {
     "message_id": "pula:ET-PIPE-0001:head:0:ab12cd34ef56:7",
     "sender_id": "pula-partner",
-    "signature": "<JWT>",
     "signature_algorithm": "RS256"
   },
   "message": {
-    "payload": {"pula_id": ..., "head_pula_id": ..., "actor": ..., "sections": {...}}
+    "search_response": [{"data": {
+      "reg_type": "Farmer",
+      "reg_record_type": "Farmer",
+      "reg_records": [{"pula_id": ..., "head_pula_id": ..., "actor": ..., "sections": {...}}]
+    }}]
   }
 }
 ```
@@ -281,8 +285,8 @@ model's response template (DCI), so `parse_response` reads the body:
 | Table | Row | Says |
 |---|---|---|
 | `data_models` | `pula_to_farmer_intake` / `PULA_TO_FARMER_INTAKE` | Matches only `$.body.header.sender_id` = `pula-partner`, and answers with the DCI response template |
-| `incoming_model_key_paths` | `pula_to_farmer_intake_key_path` | Where to find the message id, sender, signature and signed part: `$.body.header.message_id`, `.sender_id`, `.signature`, and `$.body.message` |
-| `incoming_model_semantic_patterns` | `pula_to_farmer_intake_pattern` | Farmer register, the farmer intake form (`farmer_ingestion_intake`), the business payload at `$.body.message.payload`, and the enricher `PulaToFarmerIntakeEnricher` |
+| `incoming_model_key_paths` | `pula_to_farmer_intake_key_path` | Where to find the message id, sender, signature and signed part: `$.body.header.message_id`, `.sender_id`, `$.body.signature`, and `$.body.message` |
+| `incoming_model_semantic_patterns` | `pula_to_farmer_intake_pattern` | Farmer register, the farmer intake form (`farmer_ingestion_intake`), the business payload at `$.body.message.search_response[0].data.reg_records[0]`, and the enricher `G2PDciPulaFarmerCreateEnricherService` |
 | `g2p_registry_documents`, `incoming_templates` | `pula_to_farmer_intake_document`, `_template` | The template file, uploaded by the seed (`LOAD_TEMPLATES=true`) |
 | `g2p_registry_awe_policy_configurations` | the two farmer policies | Pass `import_source` to AWE, for the approver rule |
 
@@ -312,7 +316,7 @@ new farmer, never as an update.
      correlation id.
 2. **Celery beat and worker** (base), every 20 seconds, 4 records per step by default:
    - **Classification** writes `incoming_classified_data` (register, form, action ADD).
-   - **Enrichment** (`pula/enricher.py`, `PulaToFarmerIntakeEnricher`, with `pula/sections.py`,
+   - **Enrichment** (`pula/enricher.py`, `G2PDciPulaFarmerCreateEnricherService`, with `pula/sections.py`,
      `prepare`):
      - only the allowed sections, and keys a partner must not set are removed;
      - each land gets a UUID from its `land_ref`, and its crops, inputs and livestock are linked
